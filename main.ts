@@ -1,26 +1,27 @@
-// Cutest Cat Photo Contest — entry writer.
-// The entry is one picture of a cat: a tiny orange tabby kitten peeking
-// out from under a cream blanket, big amber eyes and pink nose, warm
-// morning light. This program ships that picture exactly as made: it
-// copies the bundled asset byte-for-byte to the output directory.
-// Nothing is drawn, cropped, captioned, or re-encoded here — the picture
-// is the entry, and it stays untouched.
-import { copyFileSync, mkdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// Cutest Cat Photo Contest — picture publisher.
+// One picture of a cat goes in, the same picture comes out. This script
+// places the bundled kitten photo in the output folder without changing
+// a single byte: it reads the picture, writes it out, and checks the
+// result matches before reporting success.
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const assetPath = join(here, "assets", "entry.png");
+const pictureUrl = new URL("./assets/entry.png", import.meta.url);
+const picture = readFileSync(pictureUrl);
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const outPath = join(outDir, "entry.png");
+const destinationRoot = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const destinationFile = join(destinationRoot, "entry.png");
 
-mkdirSync(outDir, { recursive: true });
-copyFileSync(assetPath, outPath);
+mkdirSync(destinationRoot, { recursive: true });
+writeFileSync(destinationFile, picture);
 
-const srcSize = statSync(assetPath).size;
-const dstSize = statSync(outPath).size;
-if (srcSize !== dstSize) {
-  throw new Error(`size mismatch after copy: ${srcSize} vs ${dstSize}`);
+function confirmCopy(expected: number, target: string): number {
+  const actual = statSync(target).size;
+  if (actual !== expected) {
+    throw new Error(`copy incomplete: ${actual} of ${expected} bytes`);
+  }
+  return actual;
 }
-console.log(`wrote ${outPath} (${dstSize} bytes)`);
+
+const publishedBytes = confirmCopy(picture.length, destinationFile);
+console.log(`published ${destinationFile} (${publishedBytes} bytes)`);
